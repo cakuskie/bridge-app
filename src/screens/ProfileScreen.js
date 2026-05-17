@@ -111,7 +111,7 @@ export default function ProfileScreen({ navigation }) {
     {
       icon: 'notifications',
       label: 'Alert Settings',
-      onPress: () => Alert.alert('Alert Settings', 'Storm alert preferences can be managed in your device notification settings.', [{ text: 'Open Settings', onPress: () => Linking.openSettings() }, { text: 'OK', style: 'cancel' }]),
+      onPress: () => navigation.navigate('NotificationSettings'),
     },
     {
       icon: 'lock-closed',

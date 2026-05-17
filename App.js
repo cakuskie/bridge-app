@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { NavigationContainer } from '@react-navigation/native'
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs'
+import { createNativeStackNavigator } from '@react-navigation/native-stack'
 import { SafeAreaProvider } from 'react-native-safe-area-context'
 import { ActivityIndicator, View } from 'react-native'
 import { onAuthStateChanged } from 'firebase/auth'
@@ -16,11 +17,13 @@ import ContractorDashboardScreen from './src/screens/ContractorDashboardScreen'
 import ContractorJobsScreen from './src/screens/ContractorJobsScreen'
 import ContractorPayoutsScreen from './src/screens/ContractorPayoutsScreen'
 import ContractorProfileScreen from './src/screens/ContractorProfileScreen'
+import NotificationSettingsScreen from './src/screens/NotificationSettingsScreen'
 import LoginScreen from './src/screens/auth/LoginScreen'
 import OfflineBanner from './src/components/OfflineBanner'
 import { setupNotificationListeners } from './src/utils/notifications'
 
-const Tab = createBottomTabNavigator()
+const Tab   = createBottomTabNavigator()
+const Stack = createNativeStackNavigator()
 const AMBER = '#E07B2A'
 const MUTED = '#7B8FA6'
 
@@ -29,10 +32,32 @@ const tabBarStyle = {
   borderTopColor: 'rgba(255,255,255,0.07)',
 }
 
+function ContractorTabs() {
+  return (
+    <Tab.Navigator screenOptions={{ headerShown: false, tabBarStyle, tabBarActiveTintColor: AMBER, tabBarInactiveTintColor: MUTED }}>
+      <Tab.Screen name="Leads"   component={ContractorDashboardScreen} options={{ tabBarIcon: ({ color, size }) => <Ionicons name="list" size={size} color={color} /> }} />
+      <Tab.Screen name="Jobs"    component={ContractorJobsScreen}      options={{ tabBarIcon: ({ color, size }) => <Ionicons name="hammer" size={size} color={color} /> }} />
+      <Tab.Screen name="Payouts" component={ContractorPayoutsScreen}   options={{ tabBarIcon: ({ color, size }) => <Ionicons name="cash" size={size} color={color} /> }} />
+      <Tab.Screen name="Profile" component={ContractorProfileScreen}   options={{ tabBarIcon: ({ color, size }) => <Ionicons name="person" size={size} color={color} /> }} />
+    </Tab.Navigator>
+  )
+}
+
+function HomeownerTabs() {
+  return (
+    <Tab.Navigator screenOptions={{ headerShown: false, tabBarStyle, tabBarActiveTintColor: AMBER, tabBarInactiveTintColor: MUTED }}>
+      <Tab.Screen name="Home"    component={HomeScreen}    options={{ tabBarIcon: ({ color, size }) => <Ionicons name="home" size={size} color={color} /> }} />
+      <Tab.Screen name="Search"  component={SearchScreen}  options={{ tabBarIcon: ({ color, size }) => <Ionicons name="search" size={size} color={color} /> }} />
+      <Tab.Screen name="Alerts"  component={AlertsScreen}  options={{ tabBarIcon: ({ color, size }) => <Ionicons name="thunderstorm" size={size} color={color} /> }} />
+      <Tab.Screen name="Profile" component={ProfileScreen} options={{ tabBarIcon: ({ color, size }) => <Ionicons name="person" size={size} color={color} /> }} />
+    </Tab.Navigator>
+  )
+}
+
 export default function App() {
-  const [user, setUser]           = useState(undefined)
-  const [userType, setUserType]   = useState(null)
-  const [navRef, setNavRef]       = useState(null)
+  const [user,        setUser]        = useState(undefined)
+  const [userType,    setUserType]    = useState(null)
+  const [navRef,      setNavRef]      = useState(null)
   const [fontsLoaded, setFontsLoaded] = useState(false)
 
   useEffect(() => {
@@ -80,30 +105,17 @@ export default function App() {
     <SafeAreaProvider>
       <OfflineBanner />
       <NavigationContainer ref={ref => setNavRef(ref)}>
-        <Tab.Navigator
-          screenOptions={{
-            headerShown: false,
-            tabBarStyle,
-            tabBarActiveTintColor: AMBER,
-            tabBarInactiveTintColor: MUTED,
-          }}
-        >
-          {userType === 'contractor' ? (
-            <>
-              <Tab.Screen name="Leads"   component={ContractorDashboardScreen} options={{ tabBarIcon: ({ color, size }) => <Ionicons name="list" size={size} color={color} /> }} />
-              <Tab.Screen name="Jobs"    component={ContractorJobsScreen}      options={{ tabBarIcon: ({ color, size }) => <Ionicons name="hammer" size={size} color={color} /> }} />
-              <Tab.Screen name="Payouts" component={ContractorPayoutsScreen}   options={{ tabBarIcon: ({ color, size }) => <Ionicons name="cash" size={size} color={color} /> }} />
-              <Tab.Screen name="Profile" component={ContractorProfileScreen}   options={{ tabBarIcon: ({ color, size }) => <Ionicons name="person" size={size} color={color} /> }} />
-            </>
-          ) : (
-            <>
-              <Tab.Screen name="Home"    component={HomeScreen}    options={{ tabBarIcon: ({ color, size }) => <Ionicons name="home" size={size} color={color} /> }} />
-              <Tab.Screen name="Search"  component={SearchScreen}  options={{ tabBarIcon: ({ color, size }) => <Ionicons name="search" size={size} color={color} /> }} />
-              <Tab.Screen name="Alerts"  component={AlertsScreen}  options={{ tabBarIcon: ({ color, size }) => <Ionicons name="thunderstorm" size={size} color={color} /> }} />
-              <Tab.Screen name="Profile" component={ProfileScreen} options={{ tabBarIcon: ({ color, size }) => <Ionicons name="person" size={size} color={color} /> }} />
-            </>
-          )}
-        </Tab.Navigator>
+        <Stack.Navigator screenOptions={{ headerShown: false }}>
+          <Stack.Screen
+            name="Tabs"
+            component={userType === 'contractor' ? ContractorTabs : HomeownerTabs}
+          />
+          <Stack.Screen
+            name="NotificationSettings"
+            component={NotificationSettingsScreen}
+            options={{ presentation: 'modal' }}
+          />
+        </Stack.Navigator>
       </NavigationContainer>
     </SafeAreaProvider>
   )

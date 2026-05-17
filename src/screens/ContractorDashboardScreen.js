@@ -94,7 +94,7 @@ export default function ContractorDashboardScreen() {
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: NAVY }}>
       <ScrollView contentContainerStyle={{ padding: 20 }}>
-        <Text style={s.muted}>Bridge Pro · Contractor</Text>
+        <Text style={s.muted}>Bridge {profile?.tier === 'elite' ? 'Verified Elite' : profile?.tier === 'pro' ? 'Verified Pro' : 'Verified'} · Contractor</Text>
         <Text style={s.heading}>Dashboard</Text>
 
         {/* Verification banner — show if not yet verified */}

@@ -15,7 +15,7 @@ const BLUE=  '#3B82F6'
 const MUTED= '#7B8FA6'
 const WHITE= '#FAFAFA'
 
-export default function ContractorProfileScreen() {
+export default function ContractorProfileScreen({ navigation }) {
   const user = auth.currentUser
   const [profile, setProfile]   = useState(null)
   const [services, setServices] = useState([])
@@ -103,11 +103,7 @@ export default function ContractorProfileScreen() {
     {
       icon: 'notifications',
       label: 'Notification Settings',
-      onPress: () => Alert.alert(
-        'Notification Settings',
-        'Storm alert notifications can be managed in your device Settings under Notifications → Bridge.',
-        [{ text: 'Open Settings', onPress: () => Linking.openSettings() }, { text: 'OK', style: 'cancel' }]
-      ),
+      onPress: () => navigation.navigate('NotificationSettings'),
     },
   ]
 
