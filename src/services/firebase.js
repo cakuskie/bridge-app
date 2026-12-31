@@ -1,6 +1,7 @@
 import { initializeApp } from 'firebase/app'
 import { getFirestore, doc, getDoc, writeBatch, serverTimestamp } from 'firebase/firestore'
 import { getAuth, createUserWithEmailAndPassword, signInWithEmailAndPassword, signOut, updateProfile } from 'firebase/auth'
+import { announceApplication, removeApplication } from './application'
 
 const firebaseConfig = {
   apiKey: "AIzaSyACIFSFiOUjxFpvHCCEhOvXNUkhqoD5oHE",
@@ -56,6 +57,8 @@ async function createAccount(type, formData) {
     await cred.user.delete().catch(() => {})
     throw err
   }
+  // The account is saved either way; the website tries the alert again if this one fails.
+  if (type === 'contractor') announceApplication(cred.user).catch(err => console.warn(err.message))
   return cred.user
 }
 
@@ -79,6 +82,8 @@ export async function getUserProfile(uid) {
 
 // Removes everything the person can delete themselves; the caller then deletes the sign-in.
 export async function deleteProfile(uid, collectionName) {
+  // Uploaded insurance and ID files go first: they cannot be removed once the account is gone.
+  if (collectionName === 'contractors') await removeApplication(auth.currentUser)
   const batch = writeBatch(db)
   if (collectionName === 'contractors') {
     for (const name of ['contact', 'tax', 'documents', 'acculynx']) {
