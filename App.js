@@ -6,7 +6,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context'
 import { ActivityIndicator, View } from 'react-native'
 import { onAuthStateChanged } from 'firebase/auth'
 import { doc, getDoc } from 'firebase/firestore'
-import { auth, db } from './src/services/firebase'
+import { auth, db, registrationSettled } from './src/services/firebase'
 import { Ionicons } from '@expo/vector-icons'
 import * as Font from 'expo-font'
 import HomeScreen from './src/screens/HomeScreen'
@@ -67,6 +67,8 @@ export default function App() {
   useEffect(() => {
     const unsub = onAuthStateChanged(auth, async u => {
       if (u) {
+        await registrationSettled()
+        if (!auth.currentUser) return // sign-up failed and was undone
         setUser(u)
         const contractorSnap = await getDoc(doc(db, 'contractors', u.uid))
         setUserType(contractorSnap.exists() ? 'contractor' : 'homeowner')

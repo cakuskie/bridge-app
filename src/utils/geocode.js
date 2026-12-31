@@ -1,4 +1,4 @@
-import { doc, updateDoc } from "firebase/firestore";
+import { doc, setDoc } from "firebase/firestore";
 import { db }             from "../config/firebase";
 
 const CENSUS_URL = "https://geocoding.geo.census.gov/geocoder/locations/onelineaddress";
@@ -25,12 +25,12 @@ export async function saveUserCoordinates(userId, address) {
   const coords = await geocodeAddress(address);
   if (!coords) return null;
   try {
-    await updateDoc(doc(db, "users", userId), {
+    await setDoc(doc(db, "users", userId), {
       lat:               coords.lat,
       lng:               coords.lng,
       registeredAddress: address,
       coordsUpdatedAt:   new Date().toISOString(),
-    });
+    }, { merge: true });
     return coords;
   } catch (err) {
     console.error("[geocode] Failed to save:", err);

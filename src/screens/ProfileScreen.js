@@ -3,8 +3,7 @@ import { View, Text, ScrollView, TouchableOpacity, ActivityIndicator, StyleSheet
 import { SafeAreaView } from 'react-native-safe-area-context'
 import { Ionicons } from '@expo/vector-icons'
 import { onAuthStateChanged, signOut, deleteUser, EmailAuthProvider, reauthenticateWithCredential } from 'firebase/auth'
-import { doc, deleteDoc } from 'firebase/firestore'
-import { auth, db, getUserProfile } from '../services/firebase'
+import { auth, deleteProfile, getUserProfile } from '../services/firebase'
 
 const NAVY   = '#0F1F35'
 const AMBER  = '#E07B2A'
@@ -55,8 +54,8 @@ export default function ProfileScreen({ navigation }) {
 
       const collection = profile?._collection ?? 'homeowners'
 
-      // Delete Firestore document
-      await deleteDoc(doc(db, collection, u.uid))
+      // Delete saved records
+      await deleteProfile(u.uid, collection)
 
       // Delete Firebase Auth account
       // (Firebase requires recent login — catch the error and prompt re-auth if needed)
@@ -73,7 +72,7 @@ export default function ProfileScreen({ navigation }) {
             try {
               const credential = EmailAuthProvider.credential(auth.currentUser.email, password)
               await reauthenticateWithCredential(auth.currentUser, credential)
-              await deleteDoc(doc(db, profile?._collection ?? 'homeowners', auth.currentUser.uid))
+              await deleteProfile(auth.currentUser.uid, profile?._collection ?? 'homeowners')
               await deleteUser(auth.currentUser)
             } catch (e) {
               Alert.alert('Error', 'Could not delete account. Please try again or contact support@bridgeverified.com')

@@ -96,7 +96,7 @@ export default function ContractorProfileScreen({ navigation }) {
       label: 'Subscription & Billing',
       onPress: () => Alert.alert(
         'Subscription & Billing',
-        'Your Bridge Pro subscription is managed at bridgeverified.com. Visit from a web browser to update your payment method or view billing history.',
+        'Your Bridge plan is managed at bridgeverified.com. Visit from a web browser to update your payment method or view billing history.',
         [{ text: 'OK' }]
       ),
     },

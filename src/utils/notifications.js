@@ -1,6 +1,6 @@
 import * as Notifications from "expo-notifications";
 import * as Device        from "expo-device";
-import { doc, updateDoc } from "firebase/firestore";
+import { doc, setDoc } from "firebase/firestore";
 import { db }             from "../config/firebase";
 
 Notifications.setNotificationHandler({
@@ -30,10 +30,9 @@ export async function registerForPushNotifications(userId) {
     projectId: "ec867eed-2166-468d-b6bc-7bbf943560a1",
   });
   const pushToken = tokenData.data;
-  console.log("[notifications] Expo push token:", pushToken);
   if (userId) {
     try {
-      await updateDoc(doc(db, "users", userId), { pushToken });
+      await setDoc(doc(db, "users", userId), { pushToken }, { merge: true });
       console.log("[notifications] Token saved to Firestore.");
     } catch (err) {
       console.error("[notifications] Failed to save token:", err);
