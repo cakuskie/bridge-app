@@ -1,5 +1,5 @@
 import { initializeApp } from 'firebase/app'
-import { getFirestore, collection, addDoc, doc, setDoc, getDoc, serverTimestamp } from 'firebase/firestore'
+import { getFirestore, doc, getDoc, writeBatch, serverTimestamp } from 'firebase/firestore'
 import { getAuth, createUserWithEmailAndPassword, signInWithEmailAndPassword, signOut, updateProfile } from 'firebase/auth'
 
 const firebaseConfig = {
@@ -15,17 +15,47 @@ const app = initializeApp(firebaseConfig)
 export const db   = getFirestore(app)
 export const auth = getAuth(app)
 
-export async function registerUser(type, formData) {
-  const { email, password, name, ...rest } = formData
+// Firebase signs a new person in before their profile is saved. App.js waits for this
+// so that a new contractor never lands on the homeowner tabs.
+let registration = Promise.resolve()
+export const registrationSettled = () => registration
+
+export function registerUser(type, formData) {
+  const work = createAccount(type, formData)
+  registration = work.catch(() => {})
+  return work
+}
+
+async function createAccount(type, formData) {
+  const { password, company, serviceArea } = formData
+  const [email, name] = [formData.email.trim(), formData.name.trim()]
+  const contact = { name, email, phone: formData.phone, address: formData.address, zip: formData.zip }
   const cred = await createUserWithEmailAndPassword(auth, email, password)
-  await updateProfile(cred.user, { displayName: name })
-  const collectionName = type === 'contractor' ? 'contractors' : 'homeowners'
-  await setDoc(doc(db, collectionName, cred.user.uid), {
-    ...rest, name, email,
-    uid: cred.user.uid, type,
-    signedUpAt: serverTimestamp(),
-    status: type === 'contractor' ? 'pending_verification' : 'active',
-  })
+  const uid = cred.user.uid
+  try {
+    await updateProfile(cred.user, { displayName: name })
+    const batch = writeBatch(db)
+    if (type === 'contractor') {
+      // Homeowners can list this record once approved, so contact details stay out of it.
+      batch.set(doc(db, 'contractors', uid), {
+        uid, type, company, serviceArea,
+        signedUpAt: serverTimestamp(),
+        status: 'pending_verification',
+      })
+      batch.set(doc(db, 'contractors', uid, 'private', 'contact'), contact)
+    } else {
+      batch.set(doc(db, 'homeowners', uid), {
+        ...contact, uid, type,
+        signedUpAt: serverTimestamp(),
+        status: 'active',
+      })
+    }
+    await batch.commit()
+  } catch (err) {
+    // Without a saved profile the account is unusable, and its email could not sign up again.
+    await cred.user.delete().catch(() => {})
+    throw err
+  }
   return cred.user
 }
 
@@ -39,18 +69,23 @@ export async function logoutUser() {
 }
 
 export async function getUserProfile(uid) {
-  for (const col of ['homeowners', 'contractors']) {
-    const snap = await getDoc(doc(db, col, uid))
-    if (snap.exists()) return { ...snap.data(), _collection: col }
-  }
-  return null
+  const homeowner = await getDoc(doc(db, 'homeowners', uid))
+  if (homeowner.exists()) return { ...homeowner.data(), _collection: 'homeowners' }
+  const contractor = await getDoc(doc(db, 'contractors', uid))
+  if (!contractor.exists()) return null
+  const contact = await getDoc(doc(db, 'contractors', uid, 'private', 'contact'))
+  return { ...contractor.data(), ...(contact.data() ?? {}), _collection: 'contractors' }
 }
 
-export async function saveSignup(type, formData) {
-  const collectionName = type === 'contractor' ? 'contractors' : 'homeowners'
-  await addDoc(collection(db, collectionName), {
-    ...formData,
-    signedUpAt: serverTimestamp(),
-    status: type === 'contractor' ? 'pending_verification' : 'active',
-  })
+// Removes everything the person can delete themselves; the caller then deletes the sign-in.
+export async function deleteProfile(uid, collectionName) {
+  const batch = writeBatch(db)
+  if (collectionName === 'contractors') {
+    for (const name of ['contact', 'tax', 'documents', 'acculynx']) {
+      batch.delete(doc(db, 'contractors', uid, 'private', name))
+    }
+  }
+  batch.delete(doc(db, collectionName, uid))
+  batch.delete(doc(db, 'users', uid))
+  await batch.commit()
 }

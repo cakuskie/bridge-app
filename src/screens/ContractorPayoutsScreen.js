@@ -2,8 +2,9 @@ import { useEffect, useState } from 'react'
 import { View, Text, ScrollView, ActivityIndicator, StyleSheet } from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import { Ionicons } from '@expo/vector-icons'
-import { collection, query, where, onSnapshot, orderBy } from 'firebase/firestore'
+import { collection, doc, getDoc, query, where, onSnapshot, orderBy } from 'firebase/firestore'
 import { db, auth } from '../services/firebase'
+import { feePercent } from '../services/contractorService'
 
 const NAVY=  '#0F1F35'
 const AMBER= '#E07B2A'
@@ -14,10 +15,12 @@ const WHITE= '#FAFAFA'
 export default function ContractorPayoutsScreen() {
   const [payouts, setPayouts] = useState([])
   const [loading, setLoading] = useState(true)
+  const [tier, setTier]       = useState('verified')
 
   useEffect(() => {
     const uid = auth.currentUser?.uid
     if (!uid) return
+    getDoc(doc(db, 'contractors', uid)).then(snap => setTier(snap.data()?.tier ?? 'verified')).catch(() => {})
     const q = query(collection(db, 'leads'), where('contractorId', '==', uid), where('status', '==', 'complete'), orderBy('createdAt', 'desc'))
     const unsub = onSnapshot(q, snap => {
       setPayouts(snap.docs.map(d => ({ id: d.id, ...d.data() })))
@@ -27,24 +30,25 @@ export default function ContractorPayoutsScreen() {
   }, [])
 
   const totalEarned = payouts.reduce((sum, p) => sum + (p.jobValue || 0), 0)
-  const platformFee = totalEarned * 0.05
+  // Each job keeps the plan it was accepted under.
+  const platformFee = payouts.reduce((sum, p) => sum + (p.jobValue || 0) * feePercent(p.feeTier ?? tier) / 100, 0)
   const netEarned   = totalEarned - platformFee
 
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: NAVY }}>
       <ScrollView contentContainerStyle={{ padding: 20 }}>
-        <Text style={s.heading}>Earnings & Payouts</Text>
+        <Text style={s.heading}>Earnings & Fees</Text>
         <View style={s.summaryCard}>
           <View style={s.summaryRow}>
-            <Text style={s.summaryLabel}>Total Earned</Text>
+            <Text style={s.summaryLabel}>Completed Job Value</Text>
             <Text style={s.summaryValue}>${totalEarned.toLocaleString()}</Text>
           </View>
           <View style={s.summaryRow}>
-            <Text style={s.summaryLabel}>Platform Fee (5%)</Text>
+            <Text style={s.summaryLabel}>Standard Bridge Fee ({feePercent(tier)}% plan, estimate)</Text>
             <Text style={[s.summaryValue, { color: 'rgba(255,255,255,0.45)' }]}>-${platformFee.toLocaleString()}</Text>
           </View>
           <View style={[s.summaryRow, { borderBottomWidth: 0, paddingTop: 12, marginTop: 4, borderTopWidth: 1, borderTopColor: 'rgba(255,255,255,0.1)' }]}>
-            <Text style={[s.summaryLabel, { color: WHITE, fontWeight: '700' }]}>Net Payout</Text>
+            <Text style={[s.summaryLabel, { color: WHITE, fontWeight: '700' }]}>Estimated Net After Fee</Text>
             <Text style={[s.summaryValue, { color: GREEN, fontSize: 22 }]}>${netEarned.toLocaleString()}</Text>
           </View>
         </View>
@@ -71,7 +75,7 @@ export default function ContractorPayoutsScreen() {
             </View>
             <View style={{ alignItems: 'flex-end' }}>
               <Text style={s.payoutAmt}>${(p.jobValue || 0).toLocaleString()}</Text>
-              <View style={s.paidBadge}><Text style={s.paidText}>PAID</Text></View>
+              <View style={s.paidBadge}><Text style={s.paidText}>COMPLETE</Text></View>
             </View>
           </View>
         ))}
