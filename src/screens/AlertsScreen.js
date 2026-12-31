@@ -1,6 +1,7 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useState } from 'react'
 import { View, Text, ScrollView, ActivityIndicator, StyleSheet } from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context'
+import { useFocusEffect } from '@react-navigation/native'
 import { Ionicons } from '@expo/vector-icons'
 import { fetchTickerAlerts } from '../services/weather'
 
@@ -14,11 +15,12 @@ export default function AlertsScreen() {
   const [alerts, setAlerts] = useState([])
   const [loading, setLoading] = useState(true)
 
-  useEffect(() => {
+  // Tabs stay open in the background, so check again each time this one is shown.
+  useFocusEffect(useCallback(() => {
     fetchTickerAlerts()
       .then(setAlerts)
       .finally(() => setLoading(false))
-  }, [])
+  }, []))
 
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: NAVY }}>
@@ -28,14 +30,14 @@ export default function AlertsScreen() {
         {loading ? (
           <ActivityIndicator color={AMBER2} style={{ marginTop: 40 }} />
         ) : alerts.map((a, i) => {
-          const isActive = a.desc !== 'No Active Alerts'
+          const isActive = a.active === true
           return (
             <View key={i} style={[s.card, isActive && s.cardActive]}>
               <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginBottom: 6 }}>
                 <View style={[s.badge, isActive && s.badgeActive]}>
                   <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
-                    <Ionicons name={isActive ? 'thunderstorm' : 'checkmark-circle'} size={11} color={isActive ? AMBER2 : GREEN} />
-                    <Text style={[s.badgeText, isActive && s.badgeTextActive]}>{isActive ? (a.severity ?? 'Advisory') : 'Clear'}</Text>
+                    <Ionicons name={isActive ? 'thunderstorm' : a.unavailable ? 'cloud-offline' : 'checkmark-circle'} size={11} color={isActive ? AMBER2 : a.unavailable ? MUTED : GREEN} />
+                    <Text style={[s.badgeText, isActive && s.badgeTextActive]}>{isActive ? (a.severity ?? 'Advisory') : a.unavailable ? 'Unavailable' : 'Clear'}</Text>
                   </View>
                 </View>
               </View>

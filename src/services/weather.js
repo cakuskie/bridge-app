@@ -5,24 +5,27 @@ const SEVERITY_RANK = { Extreme: 4, Severe: 3, Moderate: 2, Minor: 1, Unknown: 0
 
 // ─── BRIDGE ALERT FILTER ───────────────────────────────────────
 // Only show alerts relevant to storm restoration:
-// hail, thunderstorm, tornado, high wind
-// Excludes: rip current, coastal flood, marine, freeze, fog, etc.
+// hail, thunderstorm, tornado, high wind, hurricane, tropical storm
+// Excludes: wind chill, rip current, coastal flood, marine, freeze, fog, etc.
 const RELEVANT_EVENTS = [
   'thunderstorm',
   'tornado',
   'hail',
   'wind',
+  'hurricane',
+  'tropical storm',
   'severe',
 ]
 
 function isRelevantAlert(event = '') {
   const e = event.toLowerCase()
-  return RELEVANT_EVENTS.some(keyword => e.includes(keyword))
+  return !e.includes('wind chill') && RELEVANT_EVENTS.some(keyword => e.includes(keyword))
 }
 
 export function nwsIcon(event = '') {
   const e = event.toLowerCase()
   if (e.includes('tornado'))      return '🌪️'
+  if (e.includes('hurricane') || e.includes('tropical')) return '🌀'
   if (e.includes('hail'))         return '⚡'
   if (e.includes('thunderstorm')) return '⛈️'
   if (e.includes('wind'))         return '💨'
@@ -35,13 +38,16 @@ export async function fetchNWSAlerts() {
   })
   if (!res.ok) throw new Error(`NWS error: ${res.status}`)
   const json = await res.json()
-  return (json.features ?? []).map(f => ({
+  return (json.features ?? [])
+    .filter(f => (f.properties.status ?? 'Actual') === 'Actual' && f.properties.messageType !== 'Cancel')
+    .map(f => ({
     id:       f.id,
     event:    f.properties.event,
     headline: f.properties.headline,
     area:     f.properties.areaDesc,
     severity: f.properties.severity,
-    expires:  f.properties.expires,
+    // "expires" is when the notice is next replaced; "ends" is when the threat is over.
+    expires:  f.properties.ends ?? f.properties.expires,
   }))
 }
 
@@ -64,6 +70,7 @@ export async function fetchTickerAlerts() {
             county:   area,
             desc:     a.event,
             severity: a.severity,
+            active:   true,
           })
           if (expanded.length >= 16) break
         }
@@ -81,7 +88,7 @@ export async function fetchTickerAlerts() {
     ]
   } catch (err) {
     console.error('NWS fetch failed:', err)
-    return [{ icon: '📡', county: 'Texas', desc: 'Monitoring…' }]
+    return [{ icon: '📡', county: 'Texas', desc: 'Weather temporarily unavailable', unavailable: true }]
   }
 }
 
@@ -91,6 +98,7 @@ export async function fetchHeroCondition() {
     const top = nwsAlerts
       .filter(a => isRelevantAlert(a.event))
       .filter(a => ['Moderate','Severe','Extreme'].includes(a.severity))
+      .filter(a => !a.expires || new Date(a.expires) > new Date())
       .sort((a, b) => (SEVERITY_RANK[b.severity] ?? 0) - (SEVERITY_RANK[a.severity] ?? 0))[0]
 
     if (top) {
@@ -101,6 +109,7 @@ export async function fetchHeroCondition() {
 
     return { level: 'clear', icon: '✅', label: 'All Clear', location: 'Texas' }
   } catch {
-    return { level: 'clear', icon: '✅', label: 'All Clear', location: 'Texas' }
+    // A failed check is never reported as all clear.
+    return { level: 'unknown', icon: '📡', label: 'Weather temporarily unavailable', location: 'Texas' }
   }
 }

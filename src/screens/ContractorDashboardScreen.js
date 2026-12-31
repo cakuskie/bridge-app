@@ -1,9 +1,11 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { View, Text, ScrollView, TouchableOpacity, ActivityIndicator, StyleSheet, Alert } from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context'
+import { useFocusEffect } from '@react-navigation/native'
 import { Ionicons } from '@expo/vector-icons'
 import { collection, query, where, onSnapshot, orderBy, doc, updateDoc, serverTimestamp, getDoc } from 'firebase/firestore'
 import { db, auth } from '../services/firebase'
+import { fetchHeroCondition } from '../services/weather'
 
 const NAVY=  '#0F1F35'
 const AMBER= '#E07B2A'
@@ -16,6 +18,12 @@ export default function ContractorDashboardScreen() {
   const [leads, setLeads]       = useState([])
   const [profile, setProfile]   = useState(null)
   const [loading, setLoading]   = useState(true)
+  const [storm, setStorm]       = useState(null)
+
+  // Only a live National Weather Service alert shows the storm banner.
+  useFocusEffect(useCallback(() => {
+    fetchHeroCondition().then(c => setStorm(['severe', 'extreme'].includes(c.level) ? c : null))
+  }, []))
 
   useEffect(() => {
     const uid = auth.currentUser?.uid
@@ -110,14 +118,16 @@ export default function ContractorDashboardScreen() {
           </View>
         )}
 
-        <View style={s.stormBanner}>
-          <Ionicons name="thunderstorm" size={16} color={AMBER2} style={{ marginRight: 8, marginTop: 2 }} />
-          <View style={{ flex: 1 }}>
-            <Text style={s.stormBadge}>STORM ALERT IN YOUR AREA</Text>
-            <Text style={s.stormTitle}>Hail Warning — Bexar County</Text>
-            <Text style={s.stormBody}>New homeowner requests incoming. Respond fast to rank higher.</Text>
+        {storm && (
+          <View style={s.stormBanner}>
+            <Ionicons name="thunderstorm" size={16} color={AMBER2} style={{ marginRight: 8, marginTop: 2 }} />
+            <View style={{ flex: 1 }}>
+              <Text style={s.stormBadge}>ACTIVE STORM ALERT IN TEXAS</Text>
+              <Text style={s.stormTitle}>{storm.label} — {storm.location}</Text>
+              <Text style={s.stormBody}>Homeowners there may need help soon. Check your requests below.</Text>
+            </View>
           </View>
-        </View>
+        )}
 
         <View style={s.statsRow}>
           <View style={s.statBox}>
